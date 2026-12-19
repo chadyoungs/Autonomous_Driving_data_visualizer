@@ -42,10 +42,11 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 
 # allow cors (produc environment is proxied by Nginx, dev environment is convenient for independent debugging)
+# wildcard origin cannot be combined with credentials, and this API uses no cookies
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

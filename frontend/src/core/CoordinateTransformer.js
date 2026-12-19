@@ -1,11 +1,18 @@
 // CoordinateTransformer.js
 import * as THREE from 'three';
 
+// nuScenes sensor/ego frame -> Three.js frame:
+//   nuScenes: X forward, Y left,  Z up
+//   Three.js: X forward, Y up,    Z right
+// Position mapping (x, y, z) -> (x, z, -y) is a -90 degree rotation about X.
+const NU_TO_THREE_AXIS = new THREE.Vector3(1, 0, 0);
+const NU_TO_THREE_ANGLE = -Math.PI / 2;
+const Q_TRANS = new THREE.Quaternion().setFromAxisAngle(NU_TO_THREE_AXIS, NU_TO_THREE_ANGLE);
+const Q_TRANS_INV = Q_TRANS.clone().invert();
+
 export const CoordinateTransformer = {
   /*
-   * nuScenes ego coordinate -> Three.js coordinate
-   * nuScenes: X towards front, Y towards left, Z towards up
-   * Three.js: X towards front, Y towards up, Z towards right
+   * nuScenes coordinate -> Three.js coordinate
    * @param {number} xNu nuScenes X
    * @param {number} yNu nuScenes Y
    * @param {number} zNu nuScenes Z
@@ -19,43 +26,18 @@ export const CoordinateTransformer = {
   },
 
   /*
-   * nuScenes quaternion convert to Three.js quaternion
-   * nu raw quaternion: [w, x, y, z]
-   * BoundingBoxManager: rotation[1], rotation[2], rotation[3], rotation[0] qx,qy,qz,qw
-   * @param {number} qx 
-   * @param {number} qy 
-   * @param {number} qz 
-   * @param {number} qw 
+   * nuScenes quaternion -> Three.js quaternion
+   * A change of basis conjugates the rotation: qThree = qTrans * qNu * qTrans^-1.
+   * nu raw quaternion is [w, x, y, z]; callers pass qx, qy, qz, qw.
+   * @param {number} qx
+   * @param {number} qy
+   * @param {number} qz
+   * @param {number} qw
    * @returns {THREE.Quaternion}
    */
-  transformRotation(qx, qy, qz, qw, categoryName) {
-    // 1. get the quarternion from nuScenes
+  transformRotation(qx, qy, qz, qw) {
     const qNu = new THREE.Quaternion(qx, qy, qz, qw);
-    
-    let qTrans;
-    
-    if (categoryName && (categoryName.split(".")[0] === "vehicle" || categoryName.split(".")[0] === "movable_object")) {
-    // 2. Create coordinate change quaternion: 90 degree (Math.PI / 2) rotation around the Z-axis
-      qTrans = new THREE.Quaternion().setFromAxisAngle(
-      new THREE.Vector3(0, 0, 1),
-      Math.PI / 2
-      );
-    }
-    else{
-      // 2. Create coordinate change quaternion: 90 degree (Math.PI / 2) rotation around the X-axis
-      qTrans = new THREE.Quaternion().setFromAxisAngle(
-      new THREE.Vector3(1, 0, 0),
-      Math.PI / 2
-      );
-    }
-
-    // 3. Compute the inverse (conjugate) of the transformation quaternion
-    const qTransInv = qTrans.clone().invert();
-
-    // 4. Perform change of basis: qOut = qTrans * qNu * qTransInv
-    // Note: Three.js `q1.multiply(q2)` computes the mathematical quaternion product q1 * q2
-    const qOut = qTrans.clone().multiply(qNu).multiply(qTransInv);
-
-    return qOut;
+    // Three.js `q1.multiply(q2)` computes q1 * q2.
+    return Q_TRANS.clone().multiply(qNu).multiply(Q_TRANS_INV);
   }
 };

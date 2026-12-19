@@ -1,4 +1,5 @@
 import { eventBus } from '../utils/EventEmitter.js';
+
 export class ControlBar {
   constructor(container) {
     this.container = container;
@@ -8,6 +9,8 @@ export class ControlBar {
     this.timer = null;
     this.element = null;
     this.sceneDescEl = null;
+    this.statsEl = null;
+    this.sceneSelectEl = null;
     this.render();
     this.bindEvents();
   }
@@ -16,31 +19,69 @@ export class ControlBar {
     this.element = document.createElement('div');
     this.element.className = 'control-bar';
     this.element.innerHTML = `
-      <button id="prev-btn">prev frame</button>
-      <button id="play-btn">play</button>
-      <button id="next-btn">next frame</button>
-      <span>frame: <span id="frame-num">0</span> / <span id="total-num">0</span></span>
-      <input type="range" id="frame-slider" min="0" max="0" value="0" />
-      <span id="scene-desc"></span>
+      <div class="control-row">
+        <select id="scene-select" title="Scene"></select>
+        <button id="prev-btn">Prev</button>
+        <button id="play-btn">Play</button>
+        <button id="next-btn">Next</button>
+        <span>Frame <span id="frame-num">0</span> / <span id="total-num">0</span></span>
+        <input type="range" id="frame-slider" min="0" max="0" value="0" />
+      </div>
+      <div class="control-row">
+        <label>Color
+          <select id="color-mode">
+            <option value="cluster">Cluster</option>
+            <option value="height">Height</option>
+            <option value="intensity">Intensity</option>
+            <option value="ground">Ground</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="map-toggle" checked /> Map</label>
+        <span id="scene-desc"></span>
+        <span id="frame-stats"></span>
+      </div>
     `;
     this.container.appendChild(this.element);
     this.sceneDescEl = this.element.querySelector('#scene-desc');
+    this.statsEl = this.element.querySelector('#frame-stats');
+    this.sceneSelectEl = this.element.querySelector('#scene-select');
+  }
+
+  setScenes(scenes, selectedName) {
+    if (!this.sceneSelectEl) return;
+    this.sceneSelectEl.innerHTML = '';
+    (scenes || []).forEach(scene => {
+      const option = document.createElement('option');
+      option.value = scene.name;
+      option.textContent = scene.name;
+      option.title = scene.description || scene.name;
+      this.sceneSelectEl.appendChild(option);
+    });
+    if (selectedName) {
+      this.sceneSelectEl.value = selectedName;
+    }
   }
 
   setSceneDescription(text) {
     if (this.sceneDescEl) {
-      const displayText = text || "";
+      const displayText = text || '';
       this.sceneDescEl.textContent = displayText;
       this.sceneDescEl.title = displayText;
     }
   }
 
+  setStats(text) {
+    if (this.statsEl) {
+      this.statsEl.textContent = text || '';
+    }
+  }
+
   setTotalFrames(num) {
-    this.totalFrames = num;
+    this.totalFrames = num || 0;
     const slider = this.element.querySelector('#frame-slider');
     const totalNumEl = this.element.querySelector('#total-num');
-    slider.max = Math.max(num - 1, 0);
-    totalNumEl.innerText = num;
+    slider.max = Math.max(this.totalFrames - 1, 0);
+    totalNumEl.innerText = this.totalFrames;
     this.currentFrame = 0;
     this.updateFrameDisplay();
   }
@@ -52,16 +93,30 @@ export class ControlBar {
     slider.value = this.currentFrame;
   }
 
+  stopPlayback() {
+    this.isPlaying = false;
+    clearInterval(this.timer);
+    this.timer = null;
+    const playBtn = this.element.querySelector('#play-btn');
+    if (playBtn) playBtn.innerText = 'Play';
+  }
+
   bindEvents() {
     const playBtn = this.element.querySelector('#play-btn');
     const slider = this.element.querySelector('#frame-slider');
     const prevBtn = this.element.querySelector('#prev-btn');
     const nextBtn = this.element.querySelector('#next-btn');
-    // play/pause button
+    const colorSelect = this.element.querySelector('#color-mode');
+    const mapToggle = this.element.querySelector('#map-toggle');
+
     playBtn.onclick = () => {
       this.isPlaying = !this.isPlaying;
       playBtn.innerText = this.isPlaying ? 'Pause' : 'Play';
       if (this.isPlaying) {
+        if (this.totalFrames <= 1) {
+          this.stopPlayback();
+          return;
+        }
         this.timer = setInterval(() => {
           this.currentFrame = (this.currentFrame + 1) % this.totalFrames;
           this.updateFrameDisplay();
@@ -72,13 +127,13 @@ export class ControlBar {
         this.timer = null;
       }
     };
-    // slider input event
+
     slider.oninput = (e) => {
       this.currentFrame = parseInt(e.target.value, 10);
       this.updateFrameDisplay();
       eventBus.emit('frame:change', this.currentFrame);
     };
-    // prev frame
+
     prevBtn.onclick = () => {
       if (this.currentFrame > 0) {
         this.currentFrame -= 1;
@@ -86,7 +141,7 @@ export class ControlBar {
         eventBus.emit('frame:change', this.currentFrame);
       }
     };
-    // next frame
+
     nextBtn.onclick = () => {
       if (this.currentFrame < this.totalFrames - 1) {
         this.currentFrame += 1;
@@ -94,5 +149,22 @@ export class ControlBar {
         eventBus.emit('frame:change', this.currentFrame);
       }
     };
+
+    this.sceneSelectEl.onchange = (e) => {
+      this.stopPlayback();
+      eventBus.emit('scene:change', e.target.value);
+    };
+
+    colorSelect.onchange = (e) => {
+      eventBus.emit('color:change', e.target.value);
+    };
+
+    mapToggle.onchange = (e) => {
+      eventBus.emit('map:toggle', e.target.checked);
+    };
+  }
+
+  destroy() {
+    this.stopPlayback();
   }
 }

@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from app.schemas.box import BoundingBox3D
@@ -24,7 +24,7 @@ class BaseDatasetAdapter(ABC):
 
     @abstractmethod
     def get_point_cloud(self, sample_token: str) -> np.ndarray:
-        """get the raw point cloud data (N, 4) -> [x, y, z, intensity]"""
+        """get the raw point cloud data (N, 4) -> [x, y, z, intensity] in sensor frame"""
         pass
 
     @abstractmethod
@@ -35,4 +35,15 @@ class BaseDatasetAdapter(ABC):
     @abstractmethod
     def get_bounding_boxes(self, sample_token: str) -> List[BoundingBox3D]:
         """get the 3D bounding boxes for the current frame, converted to a standard format"""
+        pass
+
+    @abstractmethod
+    def get_map_geometry(
+        self,
+        sample_token: str,
+        radius: float = 80.0,
+        layers: Optional[Tuple[str, ...]] = None,
+        simplify: float = 0.2,
+    ) -> Dict[str, Any]:
+        """get vector map layers around the sensor, transformed to the sensor frame"""
         pass
