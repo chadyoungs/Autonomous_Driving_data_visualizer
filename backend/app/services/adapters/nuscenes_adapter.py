@@ -23,10 +23,12 @@ from app.utils.map_geometry import (
 from config import settings
 
 # Vector map layers rendered by the frontend by default.
+# `lane` / `lane_connector` are abstract lane-corridor polygons (short segments split at
+# intersections that overlap each other and every other layer); real road geometry is
+# already conveyed by `lane_divider` / `road_divider`, so these two are opt-in via the
+# `layers` query parameter of the map endpoint.
 DEFAULT_MAP_LAYERS: Tuple[str, ...] = (
     "drivable_area",
-    "lane",
-    "lane_connector",
     "ped_crossing",
     "walkway",
     "stop_line",
