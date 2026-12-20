@@ -176,9 +176,9 @@ class NuScenesAdapter(BaseDatasetAdapter):
         sample = self._get_sample(sample_token)
 
         # The log record tells which map expansion covers this scene.
-        # In nuScenes the log is linked via scene.log_token (sample has no log_token).
         scene = self.nusc.get("scene", sample["scene_token"])
         log = self.nusc.get("log", scene["log_token"])
+
         map_name = log.get("location", "")
         map_data = self._load_map_data(map_name)
         geometry_index = self._get_map_geometry_index(map_name)
