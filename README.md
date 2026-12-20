@@ -213,12 +213,3 @@ docker-compose build frontend && docker-compose up -d frontend
 NUSCENES_DATA_DIR=/path/to/your/nuscenes
 NUSCENES_VERSION=v1.0-mini
 ```
-
-- Build contexts use `backend/.dockerignore` and `frontend/.dockerignore` so host `node_modules`, `dist`, `.venv`, and `__pycache__` never leak into the images.
-- After a rebuild, do a hard refresh in the browser (Cmd/Ctrl+Shift+R) to discard cached old JS bundles.
-- The box-alignment audit script is baked into the backend image, so it can also run against the mounted dataset directly:
-
-```bash
-docker exec vis_backend python scripts/audit_box_alignment.py \
-  --dataroot /data/nuscenes --version v1.0-mini --scene scene-0061 --max-frames 5
-```
