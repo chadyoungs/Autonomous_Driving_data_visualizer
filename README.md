@@ -178,10 +178,45 @@ cd frontend && npm test
 
 ## Docker (optional)
 
-From the repository root:
+From the repository root, use the deploy script — it always rebuilds both images from the current working tree before starting the stack:
 
 ```bash
-docker-compose up --build
+./scripts/deploy.sh
 ```
 
-This starts the backend on `http://localhost:8000` and the frontend on `http://localhost` (Nginx proxies API requests to the backend). The compose file mounts `/mnt/sdb/datasets/nuscenes-data/nuscenes` into `/data/nuscenes`; adjust the volume if your dataset lives elsewhere.
+The equivalent manual command (note that **`--build` is required**; plain `docker-compose up` reuses the existing image and will NOT pick up code changes):
+
+```bash
+docker-compose up -d --build --remove-orphans
+```
+
+After deploying, verify the running backend commit:
+
+```bash
+curl http://localhost:8000/health
+# {"status":"ok","commit":"<short git commit>"}
+```
+
+`deploy.sh` passes the current git commit into both images as `GIT_COMMIT`. The backend exposes it at `/health`, so you can confirm the container is running the code you just built. If you only changed one side, rebuild that service individually:
+
+```bash
+docker-compose build backend && docker-compose up -d backend
+docker-compose build frontend && docker-compose up -d frontend
+```
+
+- Services: backend on `http://localhost:8000`, frontend on `http://localhost` (Nginx proxies `/api/v1/` to the backend).
+- Dataset mount: defaults to `/mnt/sdb/datasets/nuscenes-data/nuscenes:/data/nuscenes:ro`. Override with an environment variable or a `.env` file in the repo root:
+
+```dotenv
+NUSCENES_DATA_DIR=/path/to/your/nuscenes
+NUSCENES_VERSION=v1.0-mini
+```
+
+- Build contexts use `backend/.dockerignore` and `frontend/.dockerignore` so host `node_modules`, `dist`, `.venv`, and `__pycache__` never leak into the images.
+- After a rebuild, do a hard refresh in the browser (Cmd/Ctrl+Shift+R) to discard cached old JS bundles.
+- The box-alignment audit script is baked into the backend image, so it can also run against the mounted dataset directly:
+
+```bash
+docker exec vis_backend python scripts/audit_box_alignment.py \
+  --dataroot /data/nuscenes --version v1.0-mini --scene scene-0061 --max-frames 5
+```

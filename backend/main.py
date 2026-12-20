@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 DEBUG_MODE = os.getenv("APP_DEBUG", "0") == "1"
+APP_GIT_COMMIT = os.getenv("APP_GIT_COMMIT", "unknown")
 
 logging.basicConfig(
     level=logging.DEBUG if DEBUG_MODE else logging.INFO,
@@ -22,6 +23,11 @@ app = FastAPI(
     version=settings.VERSION,
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
 )
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "commit": APP_GIT_COMMIT}
 
 
 @app.exception_handler(BizError)

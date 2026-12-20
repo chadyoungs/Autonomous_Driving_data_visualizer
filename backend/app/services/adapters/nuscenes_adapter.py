@@ -14,7 +14,12 @@ from app.core.exceptions import (
 )
 from app.schemas.box import BoundingBox3D
 from app.services.adapters.base_adapter import BaseDatasetAdapter
-from app.utils.map_geometry import global_to_sensor_transform, process_map_record
+from app.utils.map_geometry import (
+    build_map_geometry_index,
+    extract_record_geometries,
+    global_to_sensor_transform,
+    process_map_record,
+)
 from config import settings
 
 # Vector map layers rendered by the frontend by default.
@@ -46,6 +51,7 @@ class NuScenesAdapter(BaseDatasetAdapter):
         )
         self.scene_name_map = {scene["name"]: scene for scene in self.nusc.scene}
         self._map_data_cache: Dict[str, dict] = {}
+        self._map_index_cache: Dict[str, dict] = {}
 
     def _get_sample(self, sample_token: str) -> dict:
         try:
@@ -149,7 +155,13 @@ class NuScenesAdapter(BaseDatasetAdapter):
         with open(map_path, "r", encoding="utf-8") as f:
             map_data = json.load(f)
         self._map_data_cache[map_name] = map_data
+        self._map_index_cache[map_name] = build_map_geometry_index(map_data)
         return map_data
+
+    def _get_map_geometry_index(self, map_name: str) -> dict:
+        if map_name not in self._map_index_cache:
+            self._load_map_data(map_name)
+        return self._map_index_cache.get(map_name, {"lines": {}, "polygons": {}})
 
     @lru_cache(maxsize=settings.MAP_CACHE_MAX_SIZE)
     def get_map_geometry(
@@ -165,6 +177,7 @@ class NuScenesAdapter(BaseDatasetAdapter):
         log = self.nusc.get("log", sample["log_token"])
         map_name = log.get("location", "")
         map_data = self._load_map_data(map_name)
+        geometry_index = self._get_map_geometry_index(map_name)
 
         # Transform global map coordinates into the LIDAR_TOP sensor frame so the
         # map lines up with points and boxes of the same sample.
@@ -184,24 +197,18 @@ class NuScenesAdapter(BaseDatasetAdapter):
         features = []
         for layer in layer_names:
             for record in map_data.get(layer, []):
-                coords = record.get("polygon")
-                kind = "polygon"
-                if coords is None:
-                    coords = record.get("line")
-                    kind = "line"
-                if not coords:
-                    continue
-                parts = process_map_record(
-                    coords,
-                    kind,
-                    R,
-                    t,
-                    ground_z,
-                    float(radius),
-                    float(simplify),
-                )
-                for part in parts:
-                    features.append({"layer": layer, **part})
+                for kind, coords in extract_record_geometries(record, geometry_index):
+                    parts = process_map_record(
+                        coords,
+                        kind,
+                        R,
+                        t,
+                        ground_z,
+                        float(radius),
+                        float(simplify),
+                    )
+                    for part in parts:
+                        features.append({"layer": layer, **part})
 
         return {
             "sample_token": sample_token,
