@@ -190,11 +190,13 @@ The equivalent manual command (note that **`--build` is required**; plain `docke
 docker-compose up -d --build --remove-orphans
 ```
 
-After deploying, verify the running backend commit:
+After deploying, verify the running backend and frontend commits:
 
 ```bash
 curl http://localhost:8000/health
 # {"status":"ok","commit":"<short git commit>"}
+curl http://localhost/version.json
+# {"commit":"<short git commit>"}
 ```
 
 `deploy.sh` passes the current git commit into both images as `GIT_COMMIT`. The backend exposes it at `/health`, so you can confirm the container is running the code you just built. If you only changed one side, rebuild that service individually:

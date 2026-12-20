@@ -12,7 +12,8 @@ RUN npm ci --no-audit --no-fund
 
 COPY . .
 ENV VITE_APP_COMMIT=${GIT_COMMIT}
-RUN npm run build
+RUN npm run build \
+    && printf '{"commit":"%s"}\n' "${GIT_COMMIT}" > dist/version.json
 
 # ==========================================
 # Stage 2: Serve with Nginx

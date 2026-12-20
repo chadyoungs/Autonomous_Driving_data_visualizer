@@ -25,14 +25,23 @@ class FakeNuScenes:
                 "description": "test scene",
                 "nbr_samples": 1,
                 "first_sample_token": "samp1",
+                "log_token": "log1",
             }
         ]
         self.records = {
+            "scene": {
+                "scene1": {
+                    "token": "scene1",
+                    "name": "scene-0001",
+                    "log_token": "log1",
+                    "first_sample_token": "samp1",
+                }
+            },
             "sample": {
                 "samp1": {
                     "token": "samp1",
                     "data": {"LIDAR_TOP": "sd_lidar"},
-                    "log_token": "log1",
+                    "scene_token": "scene1",
                     "next": "",
                     "timestamp": 1000,
                 }

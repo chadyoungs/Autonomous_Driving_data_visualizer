@@ -28,3 +28,6 @@ echo
 echo "Backend health:"
 sleep 1
 curl -fsS http://localhost:8000/health || echo "(backend not ready yet, check: docker logs vis_backend)"
+echo
+echo "Frontend build:"
+curl -fsS http://localhost/version.json || echo "(frontend not ready yet, check: docker logs vis_frontend)"
